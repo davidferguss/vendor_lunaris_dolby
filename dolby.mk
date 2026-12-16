@@ -17,10 +17,13 @@ PRODUCT_COPY_FILES += \
 PRODUCT_COPY_FILES += \
     $(DOLBY_PATH)/proprietary/odm/etc/dolby/multimedia_dolby_dax_default.xml:$(TARGET_COPY_OUT_ODM)/etc/dolby/multimedia_dolby_dax_default.xml
 
-# LunarisDolby app
+# LunarisDolby app. Devices that ship another speaker effect (e.g. MiSound)
+# can keep the Dolby codecs and DMS but leave the DAP app out.
+ifneq ($(TARGET_DOLBY_EXCLUDE_APP),true)
 PRODUCT_PACKAGES += \
     LunarisDolby \
     XiaomiDolbyResCommon
+endif
 
 # Permissions
 PRODUCT_COPY_FILES += \
