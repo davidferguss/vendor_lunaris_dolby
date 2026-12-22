@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -114,6 +115,9 @@ private fun ModernAdvancedSettingsContent(
     navController: NavController,
     modifier: Modifier = Modifier
 ) {
+    val headphoneVirtualizerSupported =
+        booleanResource(R.bool.dolby_headphone_virtualizer_supported)
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -243,7 +247,8 @@ private fun ModernAdvancedSettingsContent(
                 }
             }
             
-            if (state.settings.currentProfile != 0) {
+            if (state.settings.currentProfile != 0 &&
+                (state.isOnSpeaker || headphoneVirtualizerSupported)) {
                 item {
                     ModernSettingsCard(
                         title = stringResource(R.string.dolby_section_virtualizer),

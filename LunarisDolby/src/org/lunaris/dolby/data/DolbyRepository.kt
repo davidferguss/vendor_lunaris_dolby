@@ -35,6 +35,8 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
 
     val stereoWideningSupported = context.resources.getBoolean(R.bool.dolby_stereo_widening_supported)
     val volumeLevelerSupported = context.resources.getBoolean(R.bool.dolby_volume_leveler_supported)
+    val headphoneVirtualizerSupported =
+        context.resources.getBoolean(R.bool.dolby_headphone_virtualizer_supported)
     
     private var isReleased = false
     
@@ -89,8 +91,12 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
             (settings[DolbyConstants.PREF_IEQ] as? String)?.toIntOrNull()?.let {
                 dolbyEffect.setDapParameter(DsParam.IEQ_PRESET, it, profile)
             }
-            (settings[DolbyConstants.PREF_HP_VIRTUALIZER] as? Boolean)?.let {
-                dolbyEffect.setDapParameter(DsParam.HEADPHONE_VIRTUALIZER, it, profile)
+            if (headphoneVirtualizerSupported) {
+                (settings[DolbyConstants.PREF_HP_VIRTUALIZER] as? Boolean)?.let {
+                    dolbyEffect.setDapParameter(DsParam.HEADPHONE_VIRTUALIZER, it, profile)
+                }
+            } else {
+                dolbyEffect.setDapParameter(DsParam.HEADPHONE_VIRTUALIZER, false, profile)
             }
             (settings[DolbyConstants.PREF_SPK_VIRTUALIZER] as? Boolean)?.let {
                 dolbyEffect.setDapParameter(DsParam.SPEAKER_VIRTUALIZER, it, profile)
@@ -128,6 +134,7 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
             checkEffect()
             val enabled = defaultPrefs.getBoolean(DolbyConstants.PREF_ENABLE, false)
             dolbyEffect.dsOn = enabled
+            disableUnsupportedHeadphoneVirtualizer()
             if (enabled) {
                 restoreSavedProfileIfNeeded()
             }
@@ -472,7 +479,27 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
         }
     }
 
+    // The DSP keeps the virtualizer state per profile across reboots, so a value
+    // switched on before it was hidden would otherwise stay active.
+    private fun disableUnsupportedHeadphoneVirtualizer() {
+        if (headphoneVirtualizerSupported) return
+        for (profile in 0 until MAX_DSP_PROFILES) {
+            try {
+                if (dolbyEffect.getDapParameterBool(DsParam.HEADPHONE_VIRTUALIZER, profile)) {
+                    dolbyEffect.setDapParameter(DsParam.HEADPHONE_VIRTUALIZER, false, profile)
+                }
+                val prefs = getProfilePrefs(profile)
+                if (prefs.getBoolean(DolbyConstants.PREF_HP_VIRTUALIZER, false)) {
+                    prefs.edit().putBoolean(DolbyConstants.PREF_HP_VIRTUALIZER, false).apply()
+                }
+            } catch (e: Exception) {
+                DolbyConstants.dlog(TAG, "Cannot disable headphone virtualizer for profile $profile: ${e.message}")
+            }
+        }
+    }
+
     fun getHeadphoneVirtualizerEnabled(profile: Int): Boolean {
+        if (!headphoneVirtualizerSupported) return false
         return try {
             dolbyEffect.getDapParameterBool(DsParam.HEADPHONE_VIRTUALIZER, profile)
         } catch (e: Exception) {
@@ -483,11 +510,12 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
 
     fun setHeadphoneVirtualizerEnabled(profile: Int, enabled: Boolean) {
         if (isReleased) return
+        val value = enabled && headphoneVirtualizerSupported
         
         try {
             checkEffect()
-            dolbyEffect.setDapParameter(DsParam.HEADPHONE_VIRTUALIZER, enabled, profile)
-            getProfilePrefs(profile).edit().putBoolean(DolbyConstants.PREF_HP_VIRTUALIZER, enabled).apply()
+            dolbyEffect.setDapParameter(DsParam.HEADPHONE_VIRTUALIZER, value, profile)
+            getProfilePrefs(profile).edit().putBoolean(DolbyConstants.PREF_HP_VIRTUALIZER, value).apply()
         } catch (e: Exception) {
             DolbyConstants.dlog(TAG, "Error setting headphone virtualizer: ${e.message}")
         }
@@ -919,6 +947,8 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
     companion object {
         private const val TAG = "DolbyRepository"
         private const val EFFECT_PRIORITY = 100
+        // Xiaomi tunings ship up to seven Dolby profiles (ids 0-6).
+        private const val MAX_DSP_PROFILES = 7
         
         private const val BASS_GAIN_MULTIPLIER = 1.4f
         private const val MID_GAIN_MULTIPLIER = 1.3f
