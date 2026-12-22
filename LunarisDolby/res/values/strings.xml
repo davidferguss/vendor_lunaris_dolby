@@ -191,4 +191,10 @@
     <string name="dolby_autoeq_search">Search</string>
     <string name="dolby_autoeq_active">Active profile</string>
     <string name="dolby_autoeq_selected">Selected profile</string>
+
+    <!-- Advanced settings section titles -->
+    <string name="dolby_section_virtualizer">Surround virtualizer</string>
+    <string name="dolby_section_volume_leveler">Volume leveler</string>
+    <string name="dolby_section_dialogue">Dialogue enhancement</string>
+    <string name="dolby_section_ieq">Intelligent equalizer</string>
 </resources>

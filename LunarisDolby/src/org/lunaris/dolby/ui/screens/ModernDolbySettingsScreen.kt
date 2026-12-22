@@ -198,7 +198,7 @@ private fun ModernDolbySettingsContent(
                 exit = fadeOut() + shrinkVertically()
             ) {
                 ModernSettingsCard(
-                    title = "Intelligent Equalizer",
+                    title = stringResource(R.string.dolby_section_ieq),
                     icon = Icons.Default.GraphicEq
                 ) {
                     ModernIeqSelector(
