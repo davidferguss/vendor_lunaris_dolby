@@ -352,6 +352,10 @@ fun ModernSettingSlider(
     val haptic = rememberHapticFeedback()
     val scope = rememberCoroutineScope()
     var lastHapticValue by remember { mutableIntStateOf(value) }
+    // Follow the finger locally and hand the value over only once the drag
+    // ends: every update reloads the whole Dolby tuning on the DSP, and doing
+    // that dozens of times per second makes the output crackle.
+    var sliderValue by remember(value) { mutableFloatStateOf(value.toFloat()) }
     
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -363,7 +367,10 @@ fun ModernSettingSlider(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp)
             )
             
             Surface(
@@ -371,7 +378,9 @@ fun ModernSettingSlider(
                 color = MaterialTheme.colorScheme.primaryContainer
             ) {
                 Text(
-                    text = valueLabel(value),
+                    text = valueLabel(sliderValue.toInt()),
+                    maxLines = 1,
+                    softWrap = false,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -383,7 +392,7 @@ fun ModernSettingSlider(
         Spacer(modifier = Modifier.height(8.dp))
         
         Slider(
-            value = value.toFloat(),
+            value = sliderValue,
             onValueChange = { newValue ->
                 val intValue = newValue.toInt()
                 if (intValue != lastHapticValue) {
@@ -392,7 +401,12 @@ fun ModernSettingSlider(
                     }
                     lastHapticValue = intValue
                 }
-                onValueChange(newValue)
+                sliderValue = newValue
+            },
+            onValueChangeFinished = {
+                if (sliderValue.toInt() != value) {
+                    onValueChange(sliderValue)
+                }
             },
             valueRange = valueRange,
             steps = steps,
