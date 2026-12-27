@@ -10,6 +10,7 @@ import android.content.SharedPreferences
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.SystemClock
 import org.lunaris.dolby.DolbyConstants
 import org.lunaris.dolby.DolbyConstants.DsParam
 import org.lunaris.dolby.R
@@ -188,10 +189,17 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
 
     /** Turns Dolby off for Sound by Bose. Returns whether the effect reports it is off. */
     fun releaseAudio(): Boolean {
-        defaultPrefs.edit().putBoolean(DolbyConstants.PREF_ENABLE, false).apply()
         checkEffect()
-        setDsOn(false)
-        return !dolbyEffect.dsOn
+        dolbyEffect.dsOn = false
+        // While something plays, the effect only takes the change with its next buffers.
+        val deadline = SystemClock.uptimeMillis() + RELEASE_TIMEOUT_MS
+        while (dolbyEffect.dsOn) {
+            if (SystemClock.uptimeMillis() >= deadline) return false
+            SystemClock.sleep(RELEASE_POLL_MS)
+        }
+        updateSpeakerGain(false)
+        defaultPrefs.edit().putBoolean(DolbyConstants.PREF_ENABLE, false).apply()
+        return true
     }
 
     private fun setDsOn(enabled: Boolean) {
@@ -999,6 +1007,8 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
 
     companion object {
         private const val TAG = "DolbyRepository"
+        private const val RELEASE_TIMEOUT_MS = 500L
+        private const val RELEASE_POLL_MS = 10L
         private const val EFFECT_PRIORITY = 100
         // Xiaomi tunings ship up to seven Dolby profiles (ids 0-6).
         private const val MAX_DSP_PROFILES = 7
