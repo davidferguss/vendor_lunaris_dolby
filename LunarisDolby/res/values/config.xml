@@ -16,4 +16,8 @@
          makes Bluetooth output crackle. It is then kept disabled. -->
     <bool name="dolby_headphone_virtualizer_supported">true</bool>
 
+    <!-- Gain in dB applied on the built-in speaker while Dolby is on, to match
+         the level of another sound engine of the device. 0 leaves Dolby alone. -->
+    <integer name="dolby_speaker_gain_db">0</integer>
+
 </resources>

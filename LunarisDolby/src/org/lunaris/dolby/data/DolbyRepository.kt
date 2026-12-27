@@ -14,6 +14,7 @@ import org.lunaris.dolby.DolbyConstants
 import org.lunaris.dolby.DolbyConstants.DsParam
 import org.lunaris.dolby.R
 import org.lunaris.dolby.SoundEngine
+import org.lunaris.dolby.SpeakerGain
 import org.lunaris.dolby.audio.DolbyAudioEffect
 import org.lunaris.dolby.domain.models.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +39,7 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
     val volumeLevelerSupported = context.resources.getBoolean(R.bool.dolby_volume_leveler_supported)
     val headphoneVirtualizerSupported =
         context.resources.getBoolean(R.bool.dolby_headphone_virtualizer_supported)
+    private val speakerGainDb = context.resources.getInteger(R.integer.dolby_speaker_gain_db)
     
     private var isReleased = false
     
@@ -135,10 +137,11 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
             checkEffect()
             if (SoundEngine.isBose()) {
                 if (dolbyEffect.dsOn) dolbyEffect.dsOn = false
+                updateSpeakerGain(false)
                 return
             }
             val enabled = defaultPrefs.getBoolean(DolbyConstants.PREF_ENABLE, false)
-            dolbyEffect.dsOn = enabled
+            setDsOn(enabled)
             disableUnsupportedHeadphoneVirtualizer()
             if (enabled) {
                 restoreSavedProfileIfNeeded()
@@ -187,8 +190,20 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
     fun releaseAudio(): Boolean {
         defaultPrefs.edit().putBoolean(DolbyConstants.PREF_ENABLE, false).apply()
         checkEffect()
-        dolbyEffect.dsOn = false
+        setDsOn(false)
         return !dolbyEffect.dsOn
+    }
+
+    private fun setDsOn(enabled: Boolean) {
+        // The gain goes in before Dolby and out after it, so nothing gets louder in between.
+        if (enabled) updateSpeakerGain(true)
+        dolbyEffect.dsOn = enabled
+        if (!enabled) updateSpeakerGain(false)
+    }
+
+    private fun updateSpeakerGain(dolbyOn: Boolean) {
+        if (speakerGainDb == 0) return
+        SpeakerGain.update(speakerGainDb, dolbyOn && checkIsOnSpeaker())
     }
 
     fun getDolbyEnabled(): Boolean {
@@ -209,7 +224,7 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
         
         try {
             checkEffect()
-            dolbyEffect.dsOn = enabled
+            setDsOn(enabled)
             defaultPrefs.edit().putBoolean(DolbyConstants.PREF_ENABLE, enabled).apply()
         } catch (e: Exception) {
             DolbyConstants.dlog(TAG, "Error setting Dolby enabled: ${e.message}")
