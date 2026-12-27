@@ -114,13 +114,14 @@ class DolbyViewModel(application: Application) : AndroidViewModel(application) {
     fun setDolbyEnabled(enabled: Boolean) {
         viewModelScope.launch {
             try {
-                repository.setDolbyEnabled(enabled)
-                if (enabled) {
-                    DolbyEffectService.start(getApplication())
-                } else {
-                    DolbyEffectService.stop(getApplication())
+                repository.switchDolby(enabled) {
+                    if (enabled) {
+                        DolbyEffectService.start(getApplication())
+                    } else {
+                        DolbyEffectService.stop(getApplication())
+                    }
+                    loadSettings()
                 }
-                loadSettings()
             } catch (e: Exception) {
                 DolbyConstants.dlog(TAG, "Error setting Dolby enabled: ${e.message}")
             }

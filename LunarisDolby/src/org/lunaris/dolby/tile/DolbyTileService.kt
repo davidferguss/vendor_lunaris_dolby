@@ -9,7 +9,9 @@ import android.content.res.Resources
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import org.lunaris.dolby.R
+import org.lunaris.dolby.SoundEngine
 import org.lunaris.dolby.data.DolbyRepository
+import org.lunaris.dolby.service.DolbyEffectService
 
 class DolbyTileService : TileService() {
 
@@ -23,8 +25,12 @@ class DolbyTileService : TileService() {
     override fun onClick() {
         super.onClick()
         val enabled = repository.getDolbyEnabled()
-        repository.setDolbyEnabled(!enabled)
-        updateTile()
+        val takesAudio = !enabled && SoundEngine.isBose()
+        repository.switchDolby(!enabled) {
+            // Sound by Bose stopped the service when it took audio.
+            if (takesAudio) DolbyEffectService.start(applicationContext)
+            updateTile()
+        }
     }
 
     private fun updateTile() {

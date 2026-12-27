@@ -13,6 +13,7 @@ import android.media.AudioManager
 import org.lunaris.dolby.DolbyConstants
 import org.lunaris.dolby.DolbyConstants.DsParam
 import org.lunaris.dolby.R
+import org.lunaris.dolby.SoundEngine
 import org.lunaris.dolby.audio.DolbyAudioEffect
 import org.lunaris.dolby.domain.models.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -132,6 +133,10 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
         // output device changes; never let that crash the app.
         try {
             checkEffect()
+            if (SoundEngine.isBose()) {
+                if (dolbyEffect.dsOn) dolbyEffect.dsOn = false
+                return
+            }
             val enabled = defaultPrefs.getBoolean(DolbyConstants.PREF_ENABLE, false)
             dolbyEffect.dsOn = enabled
             disableUnsupportedHeadphoneVirtualizer()
@@ -159,7 +164,35 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
         }
     }
 
+    /**
+     * Dolby switched by the user. Turning it on takes audio from Sound by Bose first, so
+     * [onDone] can run a moment later.
+     */
+    fun switchDolby(enabled: Boolean, onDone: () -> Unit = {}) {
+        if (!enabled) {
+            setDolbyEnabled(false)
+            onDone()
+            return
+        }
+        SoundEngine.takeFromBose(context) {
+            // The screen or tile that asked may be gone by now; the saved choice is what
+            // the effect service applies.
+            defaultPrefs.edit().putBoolean(DolbyConstants.PREF_ENABLE, true).apply()
+            setDolbyEnabled(true)
+            onDone()
+        }
+    }
+
+    /** Turns Dolby off for Sound by Bose. Returns whether the effect reports it is off. */
+    fun releaseAudio(): Boolean {
+        defaultPrefs.edit().putBoolean(DolbyConstants.PREF_ENABLE, false).apply()
+        checkEffect()
+        dolbyEffect.dsOn = false
+        return !dolbyEffect.dsOn
+    }
+
     fun getDolbyEnabled(): Boolean {
+        if (SoundEngine.isBose()) return false
         return try {
             dolbyEffect.dsOn
         } catch (e: Exception) {
@@ -170,6 +203,9 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
 
     fun setDolbyEnabled(enabled: Boolean) {
         if (isReleased) return
+        // Device snapshots and restores must not turn Dolby on over Sound by Bose; only the
+        // user does, through switchDolby().
+        if (enabled && SoundEngine.isBose()) return
         
         try {
             checkEffect()
@@ -192,6 +228,8 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
 
     fun setCurrentProfile(profile: Int) {
         if (isReleased) return
+        // Per-app profiles keep running with Dolby off; leave the DSP to Sound by Bose.
+        if (SoundEngine.isBose()) return
         
         try {
             checkEffect()

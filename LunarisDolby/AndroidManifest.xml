@@ -26,6 +26,14 @@
         android:theme="@style/Theme.Dolby">
 
         <receiver
+            android:name=".AudioReleaseReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="org.lunaris.dolby.action.RELEASE_AUDIO" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".BootCompletedReceiver"
             android:exported="true">
             <intent-filter android:priority="1000">
